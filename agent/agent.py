@@ -13,7 +13,8 @@ class Agent:
 
         yield AgentEvent.agent_start(message)
 
-        async for event in self._agentic_loop():
+        final_response: str | None = None
+        async for event in self._agentic_loop(message):
               yield event
               if event.type == AgentEventType.TEXT_COMPLETE:
                    final_response=event.data.get("content")
@@ -21,12 +22,12 @@ class Agent:
               
         yield AgentEvent.agent_end(final_response)
 
-    async def _agentic_loop(self)-> AsyncGenerator[AgentEvent , None]:
-        messages =[{"role" : "user" , "content" : "Hey what is going on" }]
+    async def _agentic_loop(self, message: str)-> AsyncGenerator[AgentEvent , None]:
+        messages =[{"role" : "user" , "content" : message }]
         response_text=""  
-        async for event in client.chat_completion(messages , True):  
+        async for event in self.client.chat_completion(messages , True):  
                 if event.type==StreamEventType.TEXT_DELTA:
-                     content=event.text.delta.content
+                     content=event.text_delta.content if event.text_delta else ""
                      response_text+=content
                      yield AgentEvent.text_delta(content)
                 elif event.type==StreamEventType.ERROR:

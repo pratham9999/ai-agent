@@ -1,26 +1,46 @@
 import asyncio
 import click
 from typing import Any
+from agent.agent import Agent
+from agent.events import AgentEventType
+from ui.tui import TUI, get_console
 
+
+console=get_console()
 
 
 class CLI:
      def __init__(self):
           self.agent : Agent | None = None
 
-     async def run_single(self):
+          self.tui=TUI()
+
+     async def run_single(self , message:str) -> str | None:
           async with Agent() as agent:
                self.agent = agent
-               self.__process_message(message)
+               return await self.__process_message(message)
                
      async def __process_message(self , message : str)-> str | None:
           if not self.agent:
                return None
 
-          async for even in self.agent.run(message):
+          assistant_streaming = False
+
+          async for event in self.agent.run(message):
                if event.type==AgentEventType.TEXT_DELTA:
                     content=event.data.get("content", "")
-          
+                    if not assistant_streaming:
+                         self.tui.begin_assistant()
+                         assistant_streaming=True
+                    self.tui.stream_assistant_delta(content)
+
+               elif event.type == AgentEventType.TEXT_COMPLETE:
+                    final_response= event.data.get("content")
+                    if assistant_streaming:
+                         self.tui.end_assistant()
+                         assistant_streaming=False
+
+          return final_response
      
 
 
@@ -37,7 +57,10 @@ def main(
     #     "content" : prompt 
     #  }]
     if prompt:
-         asyncio.run(cli.run_single(prompt))
+         return asyncio.run(cli.run_single(prompt))
+         if result is None:
+              sys.exit(1)
+              
 
 
 main()
